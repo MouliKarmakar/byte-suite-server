@@ -10,18 +10,13 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
 
-    "noEmit": true,
+    "outDir": "./dist",
+    "rootDir": ".",
     "resolveJsonModule": true,
 
     "isolatedModules": true,
     "verbatimModuleSyntax": true
   },
-  "include": [
-    "src/**/*.ts",
-    "controllers/**/*.ts",
-    "src/routers/**/*.ts",
-    "src/services/**/*.ts",
-    "src/ErrorHandlers/**/*.ts"
-  ],
+  "include": ["server.ts", "src/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }
