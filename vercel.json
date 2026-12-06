@@ -1,9 +1,4 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/src/server.ts"
-    }
-  ]
+    "builds":[{"src":"./src/server.ts", "use":"@vercel/node"}],
+    "routes":[{"src":"/(.*)", "dest":"./src/server.ts"}]
 }
