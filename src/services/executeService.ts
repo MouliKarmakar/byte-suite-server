@@ -4,12 +4,14 @@ import os from "node:os";
 import path from "node:path";
 
 export const MAX_CODE_BYTES = 50 * 1024; // 50 KB
+const COMPILE_TIMEOUT_MS = 10_000;
 const EXECUTION_TIMEOUT_MS = 5000;
 const MAX_OUTPUT_BYTES = 64 * 1024; // 64 KB
 
 export interface CommandSpec {
   cmd: string;
   args: string[];
+  env?: Record<string, string>;
 }
 
 export interface RunnerContext {
@@ -33,6 +35,48 @@ export const LANGUAGE_RUNNERS = {
   python: {
     filename: "main.py",
     run: ({ filePath }) => ({ cmd: "python3", args: ["-u", filePath] }),
+  },
+  go: {
+    filename: "main.go",
+    compile: ({ filePath, outPath }) => ({
+      cmd: "go",
+      args: ["build", "-o", outPath, filePath],
+      env: {
+        GOCACHE: path.join(os.tmpdir(), "bytesuite-gocache"),
+        GOPATH: path.join(os.tmpdir(), "bytesuite-gopath"),
+      },
+    }),
+    run: ({ outPath }) => ({ cmd: outPath, args: [] }),
+  },
+  cpp: {
+    filename: "main.cpp",
+    compile: ({ filePath, outPath }) => ({
+      cmd: "g++",
+      args: ["-std=c++17", "-O2", filePath, "-o", outPath],
+    }),
+    run: ({ outPath }) => ({ cmd: outPath, args: [] }),
+  },
+  java: {
+    filename: "Main.java",
+    compile: ({ filePath, workDir }) => ({
+      cmd: "javac",
+      args: ["-d", workDir, filePath],
+    }),
+    run: ({ workDir }) => ({
+      cmd: "java",
+      args: ["-cp", workDir, "Main"],
+    }),
+  },
+  csharp: {
+    filename: "Program.cs",
+    compile: ({ filePath, outPath }) => ({
+      cmd: "mcs",
+      args: [`-out:${outPath}.exe`, filePath],
+    }),
+    run: ({ outPath }) => ({
+      cmd: "mono",
+      args: [`${outPath}.exe`],
+    }),
   },
 } as const satisfies Record<string, LanguageRunnerConfig>;
 
@@ -59,8 +103,8 @@ function runProcess(
   return new Promise((resolve, reject) => {
     const child = spawn(spec.cmd, spec.args, {
       cwd,
-      // Expose only PATH so guest code cannot read backend environment secrets
-      env: { PATH: process.env.PATH ?? "" },
+      // Expose only PATH (and explicit tool-specific vars) so guest code cannot read backend secrets
+      env: { PATH: process.env.PATH ?? "", ...spec.env },
       stdio: ["ignore", "pipe", "pipe"],
     });
 
@@ -145,7 +189,7 @@ export async function executeCode(
       const compileRes = await runProcess(
         runner.compile(ctx),
         workDir,
-        EXECUTION_TIMEOUT_MS,
+        COMPILE_TIMEOUT_MS,
         MAX_OUTPUT_BYTES
       );
       if (compileRes.timedOut || compileRes.exitCode !== 0) {

@@ -42,6 +42,15 @@ export async function executeHandler(
     const result = await executeCode(language, code);
     res.status(200).json(result);
   } catch (err) {
+    const nodeErr = err as NodeJS.ErrnoException;
+    if (nodeErr?.code === "ENOENT") {
+      res.status(503).json({
+        error: {
+          message: `Compiler or runtime "${nodeErr.path ?? "unknown"}" is not installed on the server.`,
+        },
+      });
+      return;
+    }
     next(err);
   }
 }
